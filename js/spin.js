@@ -1,7 +1,8 @@
 /* ==========================================================================
    VÒNG QUAY MÓN NGON
-   Chọn ngẫu nhiên 1 món trong TOÀN BỘ công thức hợp lệ. 6 ô trên vòng quay
-   chỉ mang tính minh hoạ: món trúng được chọn trước, rồi mới đặt vào một ô.
+   Chế độ "Tất cả món": chọn ngẫu nhiên trong TOÀN BỘ công thức hợp lệ, 6 ô
+   chỉ để minh hoạ: món trúng được chọn trước, rồi mới đặt vào một ô.
+   Chế độ "Tự chọn món": xem spin-custom.js, mỗi món một ô.
    File này phải được nạp trước app.js (chỉ khai báo hàm, dùng chung State).
    ========================================================================== */
 
@@ -12,8 +13,7 @@ const SPIN_DURATION_MS = 4500;
 const Spin = {
   spinning: false,
   rotation: 0,
-  slots: [],      // id các món đang hiển thị trên vòng quay
-  lastWinnerKey: '',
+  slots: [],      // id (hoặc khoá tên) của các món đang hiển thị trên vòng quay
   timer: null
 };
 
@@ -89,6 +89,7 @@ function renderSpin() {
   // Dữ liệu realtime đổi trong lúc đang quay thì không vẽ lại, tránh giật hiệu ứng
   if (Spin.spinning && byId('spinWheel')) return;
   renderHeaderDefault();
+  spinWatchSync();
 
   if (!byId('spinWheel')) {
     const lights = Array.from({ length: 18 }, (_, i) => `<i style="--a:${i * 20}deg; animation-delay:${(i % 2) * 0.6}s"></i>`).join('');
@@ -97,7 +98,11 @@ function renderSpin() {
         <button class="spin-mute" id="spinMute" data-action="spin-mute"></button>
         <div class="spin-gift">🎁</div>
         <h1 class="spin-title">Vòng quay <span>món ngon</span></h1>
-        <p class="spin-desc">Quay ngay để khám phá món ăn ngẫu nhiên<br>từ bộ sưu tập công thức hấp dẫn!</p>
+        <p class="spin-desc" id="spinDesc"></p>
+        <div class="spin-tabs">
+          <button id="spinTabAll" data-action="spin-mode" data-id="all">🎲 Tất cả món</button>
+          <button id="spinTabCustom" data-action="spin-mode" data-id="custom">✍️ Tự chọn món</button>
+        </div>
         <div class="spin-stage">
           <div class="spin-pointer"></div>
           <div class="spin-rim">
@@ -108,24 +113,45 @@ function renderSpin() {
         </div>
         <button class="spin-btn" id="spinBtn" data-action="spin-start"></button>
         <p class="spin-note" id="spinNote" aria-live="polite"></p>
+        ${spinPanelHtml()}
         <div class="spin-chef-card">
           <img src="img/IMG_3634-Photoroom.png" alt="Đầu bếp">
           <p>Hãy quay để khám phá món ăn bất ngờ nhé! 💗</p>
         </div>
       </div>`;
+    spinBindPanel();
   }
 
-  const pool = spinEligibleRecipes(State.recipes);
-  // Giữ nguyên 6 ô đang hiển thị nếu chúng vẫn hợp lệ
-  const ids = new Set(pool.map(r => r.id));
-  const stale = Spin.slots.length !== (pool.length ? SPIN_SLOTS : 0)
-    || Spin.slots.some(id => !ids.has(id))
-    || new Set(Spin.slots).size < Math.min(pool.length, SPIN_SLOTS);
-  if (stale) Spin.slots = spinBuildSlots(pool);
-  spinDrawWheel();
-  spinUpdateControls(pool.length);
+  const isCustom = SpinCustom.mode === 'custom';
+  byId('spinDesc').textContent = isCustom
+    ? 'Chọn hoặc nhập những món bạn muốn, để vòng quay quyết định!'
+    : 'Quay ngay để khám phá món ăn ngẫu nhiên từ bộ sưu tập công thức hấp dẫn!';
+  byId('spinPanel').classList.toggle('hidden', !isCustom);
+
+  let total;
+  if (isCustom) {
+    spinSyncCustom();
+    const pool = spinCustomPool();
+    Spin.slots = pool.map(x => x.key);
+    spinDrawWheel(pool.map(spinCustomSlot));
+    total = pool.length;
+  } else {
+    const pool = spinEligibleRecipes(State.recipes);
+    // Giữ nguyên 6 ô đang hiển thị nếu chúng vẫn hợp lệ
+    const ids = new Set(pool.map(r => r.id));
+    const stale = Spin.slots.length !== (pool.length ? SPIN_SLOTS : 0)
+      || Spin.slots.some(id => !ids.has(id))
+      || new Set(Spin.slots).size < Math.min(pool.length, SPIN_SLOTS);
+    if (stale) Spin.slots = spinBuildSlots(pool);
+    spinDrawWheel(spinRecipeSlots(Spin.slots));
+    total = pool.length;
+  }
+  spinUpdateControls(total);
   spinUpdateMute();
 }
+
+const spinRecipeSlots = ids => ids.map(id => { const r = recipeById(id); return { name: r.name, image: resolveImageSrc(r) }; });
+const spinCustomSlot = x => ({ name: x.name, image: x.recipe ? resolveImageSrc(x.recipe) : null });
 
 function spinUpdateMute() {
   const btn = byId('spinMute');
@@ -140,54 +166,93 @@ function toggleSpinSound() {
   spinUpdateMute();
 }
 
-function spinDrawWheel() {
+// Màu nền chia đều theo số ô; tâm ô đầu tiên nằm ngay dưới kim
+const SPIN_COLORS = ['#FFE0CC', '#FFD6E5', '#D9F5EE', '#E6EAEC', '#FFEFD3', '#EEDBFF'];
+function spinBackground(count) {
+  const angle = 360 / count;
+  const parts = Array.from({ length: count }, (_, i) => {
+    // Tránh ô cuối trùng màu với ô đầu (nằm cạnh nhau)
+    const color = i === count - 1 && count > 1 && i % SPIN_COLORS.length === 0 ? SPIN_COLORS[3] : SPIN_COLORS[i % SPIN_COLORS.length];
+    return `${color} ${i * angle}deg ${(i + 1) * angle}deg`;
+  });
+  return `conic-gradient(from ${-angle / 2}deg, ${parts.join(', ')})`;
+}
+
+// items: [{ name, image }] - image = null với món nhập tay
+function spinDrawWheel(items) {
   const wheel = byId('spinWheel');
+  const count = items.length;
+  wheel.dataset.size = count > 8 ? 'sm' : count > 6 ? 'md' : 'lg';
+  wheel.style.background = count ? spinBackground(count) : '';
   wheel.style.transition = 'none';
   wheel.style.transform = `rotate(${Spin.rotation}deg)`;
-  wheel.innerHTML = Spin.slots.map((id, i) => {
-    const r = recipeById(id);
-    const angle = i * (360 / SPIN_SLOTS);
+  wheel.innerHTML = items.map((item, i) => {
+    const angle = i * (360 / count);
     // Nội dung xoay ngược lại để ảnh và tên món luôn đứng thẳng
     return `
     <div class="spin-slot" style="transform: rotate(${angle}deg)">
-      <div class="spin-item" style="transform: rotate(${-(angle + Spin.rotation)}deg)" data-angle="${angle}">
-        <img src="${esc(resolveImageSrc(r))}" alt="">
-        <span>${esc(r.name)}</span>
+      <div class="spin-item" style="transform: rotate(${-(angle + Spin.rotation)}deg)" data-angle="${angle}" data-name="${esc(item.name)}">
+        ${item.image ? `<img src="${esc(item.image)}" alt="">` : '<em>🍽️</em>'}
+        ${count > 8 ? `<b>${i + 1}</b>` : `<span>${esc(item.name)}</span>`}
       </div>
     </div>`;
   }).join('');
 }
 
 function spinUpdateControls(total) {
+  const isCustom = SpinCustom.mode === 'custom';
+  const enough = total >= (isCustom ? SPIN_CUSTOM_MIN : 1);
   const btn = byId('spinBtn');
-  btn.disabled = Spin.spinning || !total;
+  btn.disabled = Spin.spinning || !enough;
   btn.textContent = Spin.spinning ? '⏳ Đang quay...' : '▶ Quay ngay';
-  byId('spinNote').textContent = total
-    ? `🔄 Mỗi lần quay chọn ngẫu nhiên 1 trong ${total} món`
-    : 'Chưa có món hợp lệ. Hãy lưu ít nhất 1 công thức (không phải bản nháp).';
+  let note;
+  if (isCustom) {
+    note = enough ? `🔄 Mỗi món có cơ hội 1/${total}` : `Cần ít nhất ${SPIN_CUSTOM_MIN} món để quay`;
+  } else {
+    note = enough ? `🔄 Mỗi lần quay chọn ngẫu nhiên 1 trong ${total} món`
+      : 'Chưa có món hợp lệ. Hãy lưu ít nhất 1 công thức (không phải bản nháp).';
+  }
+  byId('spinNote').textContent = note;
+  qsa('.spin-tabs button').forEach(el => {
+    el.disabled = Spin.spinning;
+    el.classList.toggle('active', el.dataset.id === SpinCustom.mode);
+  });
+  if (isCustom) renderSpinPanel();
 }
 
 /* ---------------------------- QUAY ---------------------------- */
 
 function startSpin() {
   if (Spin.spinning || !byId('spinWheel')) return;
-  const pool = spinEligibleRecipes(State.recipes);
-  if (!pool.length) return;
+  const isCustom = SpinCustom.mode === 'custom';
+  if (isCustom) spinSyncCustom();
+  const pool = isCustom ? spinCustomPool() : spinEligibleRecipes(State.recipes);
+  if (pool.length < (isCustom ? SPIN_CUSTOM_MIN : 1)) { renderSpin(); return; }
 
-  // 1) Chọn món trúng từ TOÀN BỘ danh sách hợp lệ
-  const winner = pool[spinRandomInt(pool.length)];
-  // 2) Đặt món trúng vào 1 ô bất kỳ của vòng quay
-  const winnerSlot = spinRandomInt(SPIN_SLOTS);
-  Spin.slots = spinBuildSlots(pool, winner, winnerSlot);
-  spinDrawWheel();
+  // 1) Chọn món trúng từ TOÀN BỘ danh sách của chế độ đang dùng
+  const winnerIndex = spinRandomInt(pool.length);
+  const winner = pool[winnerIndex];
+  // 2) Xác định ô của món trúng
+  let winnerSlot;
+  if (isCustom) {
+    // Mỗi món một ô, đúng thứ tự danh sách
+    winnerSlot = winnerIndex;
+    Spin.slots = pool.map(x => x.key);
+    spinDrawWheel(pool.map(spinCustomSlot));
+  } else {
+    winnerSlot = spinRandomInt(SPIN_SLOTS);
+    Spin.slots = spinBuildSlots(pool, winner, winnerSlot);
+    spinDrawWheel(spinRecipeSlots(Spin.slots));
+  }
 
   Spin.spinning = true;
   spinUpdateControls(pool.length);
 
   // 3) Quay thêm vài vòng rồi dừng sao cho ô trúng nằm ngay dưới kim
-  const slotAngle = 360 / SPIN_SLOTS;
+  const slotAngle = 360 / Spin.slots.length;
   const target = (360 - winnerSlot * slotAngle) % 360;
-  const jitter = spinRandomInt(25) - 12; // lệch nhẹ trong phạm vi ô cho tự nhiên
+  const spread = Math.floor(slotAngle * 0.2);
+  const jitter = spinRandomInt(spread * 2 + 1) - spread; // lệch nhẹ trong phạm vi ô cho tự nhiên
   const base = Math.round(Spin.rotation / 360) * 360;
   let next = base + SPIN_TURNS * 360 + target + jitter;
   if (next - Spin.rotation < SPIN_TURNS * 360 - 180) next += 360;
@@ -211,7 +276,7 @@ function startSpin() {
   }
 
   // 4) Dừng xong thì công bố kết quả
-  Spin.timer = setTimeout(() => finishSpin(winner.id), duration + 250);
+  Spin.timer = setTimeout(() => (isCustom ? finishCustomSpin(winner, pool.length) : finishSpin(winner.id)), duration + 250);
 }
 
 function finishSpin(winnerId) {
@@ -239,6 +304,43 @@ function finishSpin(winnerId) {
   `);
 }
 
+function finishCustomSpin(picked, total) {
+  Spin.spinning = false;
+  Spin.timer = null;
+  const recipe = picked.id ? recipeById(picked.id) : null;
+  if (picked.id && (!recipe || recipe.status === 'draft')) {
+    SpinSound.stop();
+    toast('Món vừa chọn không còn trong công thức, hãy quay lại nhé');
+    renderSpin();
+    return;
+  }
+  renderSpin(); // áp dụng dữ liệu thay đổi trong lúc quay
+  SpinSound.win();
+  const name = recipe ? recipe.name : picked.name;
+  openModal(`
+    <div class="spin-result">
+      <div class="spin-ribbon">🎉 Chúc mừng bạn!</div>
+      ${recipe ? `<img class="spin-result-img" src="${esc(resolveImageSrc(recipe))}" alt="${esc(name)}">` : '<div class="spin-result-img spin-result-emoji">🍽️</div>'}
+      <h3>${esc(name)}</h3>
+      <span class="spin-badge">✅ Món được chọn ngẫu nhiên</span>
+      ${recipe?.description ? `<p>${esc(recipe.description)}</p>` : ''}
+      <div class="spin-info">
+        <div>🍴<span>Nguồn chọn</span><b>Danh sách tự chọn</b></div>
+        <div>⭐<span>Số món đã quay</span><b>${total} món</b></div>
+      </div>
+      ${recipe ? `<button class="btn-primary full" data-action="spin-view" data-id="${esc(recipe.id)}">📖 Xem công thức</button>` : ''}
+      <button class="btn-outline full" data-action="spin-drop" data-id="${esc(spinDishKey(name))}">➖ Bỏ món này khỏi danh sách</button>
+      <button class="btn-outline full" data-action="close-modal">🔄 Quay lại</button>
+    </div>
+  `);
+}
+
+function spinDropWinner(key) {
+  closeModal();
+  spinRemoveItem(key);
+  toast('Đã bỏ món khỏi vòng quay');
+}
+
 function viewSpinResult(id) {
   closeModal();
   location.hash = '#/recipe/' + id;
@@ -251,5 +353,5 @@ window.addEventListener('hashchange', () => {
   Spin.timer = null;
   Spin.spinning = false;
   SpinSound.stop();
-  if (qs('.spin-result')) closeModal();
+  if (qs('.spin-result') || qs('.spin-picker')) closeModal();
 });
