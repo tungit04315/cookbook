@@ -229,4 +229,10 @@
 .spin-pick-row input { width: 20px; height: 20px; accent-color: #F0507C; }
 .spin-pick-row img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
 .spin-picker .spin-note { margin: 6px 0 12px; text-align: center; }
-.spin-result-emoji { display: flex; align-items: center; justify-content: center; background: var(--pink-light); font-size: 70px; }
+
+/* Ảnh đầu bếp: tâm vòng quay, món nhập tay (chưa có ảnh) và bảng kết quả.
+   Phóng nhẹ và căn vào khuôn mặt để vẫn rõ trong khung tròn nhỏ.
+   Bộ chọn lặp 2 lần để không bị màu nền của các khung khác ghi đè. */
+.spin-avatar.spin-avatar {
+  background: #FFF0F4 url('../img/IMG_3635-Photoroom.png') 42% 55% / 135% no-repeat;
+}

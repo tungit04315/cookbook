@@ -108,7 +108,7 @@ function renderSpin() {
           <div class="spin-rim">
             ${lights}
             <div class="spin-wheel" id="spinWheel"></div>
-            <div class="spin-hub">👨‍🍳</div>
+            <div class="spin-hub spin-avatar" aria-hidden="true"></div>
           </div>
         </div>
         <button class="spin-btn" id="spinBtn" data-action="spin-start"></button>
@@ -192,7 +192,7 @@ function spinDrawWheel(items) {
     return `
     <div class="spin-slot" style="transform: rotate(${angle}deg)">
       <div class="spin-item" style="transform: rotate(${-(angle + Spin.rotation)}deg)" data-angle="${angle}" data-name="${esc(item.name)}">
-        ${item.image ? `<img src="${esc(item.image)}" alt="">` : '<em>🍽️</em>'}
+        ${item.image ? `<img src="${esc(item.image)}" alt="">` : '<em class="spin-avatar"></em>'}
         ${count > 8 ? `<b>${i + 1}</b>` : `<span>${esc(item.name)}</span>`}
       </div>
     </div>`;
@@ -320,7 +320,7 @@ function finishCustomSpin(picked, total) {
   openModal(`
     <div class="spin-result">
       <div class="spin-ribbon">🎉 Chúc mừng bạn!</div>
-      ${recipe ? `<img class="spin-result-img" src="${esc(resolveImageSrc(recipe))}" alt="${esc(name)}">` : '<div class="spin-result-img spin-result-emoji">🍽️</div>'}
+      ${recipe ? `<img class="spin-result-img" src="${esc(resolveImageSrc(recipe))}" alt="${esc(name)}">` : '<div class="spin-result-img spin-avatar" aria-hidden="true"></div>'}
       <h3>${esc(name)}</h3>
       <span class="spin-badge">✅ Món được chọn ngẫu nhiên</span>
       ${recipe?.description ? `<p>${esc(recipe.description)}</p>` : ''}
