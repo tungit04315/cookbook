@@ -191,3 +191,42 @@
 @media (prefers-reduced-motion: reduce) {
   .spin-rim > i, .spin-result { animation: none; }
 }
+
+/* ---------- Chế độ Tự chọn món ---------- */
+.spin-tabs { display: flex; gap: 6px; margin-top: 14px; padding: 5px; border-radius: 999px; background: var(--pink-light); }
+.spin-tabs button { flex: 1; padding: 9px 4px; border: none; border-radius: 999px; background: transparent; font-size: 12.5px; font-weight: 900; cursor: pointer; }
+.spin-tabs button.active { background: linear-gradient(135deg, #FF8FA8, #F0507C); color: #fff; }
+.spin-tabs button:disabled { cursor: default; opacity: .7; }
+
+.spin-item em { width: 18cqw; height: 18cqw; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #fff; background: #FFF9F5; font-style: normal; font-size: 9cqw; }
+.spin-wheel[data-size="md"] .spin-item { left: 38%; width: 24%; }
+.spin-wheel[data-size="md"] .spin-item :is(img, em) { width: 14cqw; height: 14cqw; font-size: 7cqw; }
+.spin-wheel[data-size="md"] .spin-item span { font-size: clamp(8px, 2.7cqw, 10px); }
+.spin-wheel[data-size="sm"] .spin-item { left: 42%; width: 16%; }
+.spin-wheel[data-size="sm"] .spin-item :is(img, em) { width: 12cqw; height: 12cqw; font-size: 6cqw; }
+.spin-item b { min-width: 5.6cqw; padding: 0 1cqw; border-radius: 999px; background: #fff; color: #F0507C; font-size: 3.6cqw; line-height: 5.6cqw; }
+
+.spin-custom { margin-top: 18px; text-align: left; }
+.spin-pick-btn { width: 100%; }
+.spin-add-row { display: flex; gap: 8px; margin-top: 10px; }
+.spin-add-row input { flex: 1; min-width: 0; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--white); font-size: 16px; }
+.spin-add-row button { flex: 0 0 auto; padding-left: 18px; padding-right: 18px; }
+.spin-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.spin-suggest button { padding: 7px 12px; border: 1.5px solid #FFC1D3; border-radius: 999px; background: var(--white); font-size: 12px; font-weight: 800; cursor: pointer; }
+.spin-list-head { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 6px; font-size: 14px; }
+.spin-list-head button { border: none; background: none; color: var(--pink-dark); font-size: 12px; font-weight: 900; cursor: pointer; }
+.spin-custom button:disabled, .spin-custom input:disabled { opacity: .5; cursor: default; }
+.spin-list { list-style: none; }
+.spin-list li { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--white); font-size: 13px; font-weight: 800; }
+.spin-list li i { flex: 0 0 24px; line-height: 24px; border-radius: 50%; background: var(--pink-light); color: var(--pink-dark); text-align: center; font-style: normal; font-size: 11.5px; }
+.spin-list li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.spin-list li small { color: var(--text-grey); font-size: 10.5px; }
+.spin-list li button { width: 30px; height: 30px; border: none; border-radius: 50%; background: var(--pink-light); cursor: pointer; }
+.spin-list li.spin-list-empty { justify-content: center; color: var(--text-grey); text-align: center; }
+
+.spin-pick-list { height: 40vh; overflow-y: auto; margin: 10px 0 4px; }
+.spin-pick-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--border); font-size: 13.5px; font-weight: 800; cursor: pointer; }
+.spin-pick-row input { width: 20px; height: 20px; accent-color: #F0507C; }
+.spin-pick-row img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+.spin-picker .spin-note { margin: 6px 0 12px; text-align: center; }
+.spin-result-emoji { display: flex; align-items: center; justify-content: center; background: var(--pink-light); font-size: 70px; }
